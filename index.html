@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAI v10.5 — Clinical Dashboard (Advanced)</title>
+<style>
+:root{ --bg:#ffffff; --fg:#182031; --muted:#5f6c85; --line:#e6e8ef; --card:#fafbff; --brand:#c00000; --accent:#1e66ff;}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:10}
+.brandline{font-weight:700;font-size:12px;color:#7a879e}
+.logo{height:36px}
+.right{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.container{max-width:1180px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 4px 18px rgba(0,0,0,.05)}
+.section{margin:14px 0}
+h2{margin:8px 0 12px}
+.small{color:var(--muted);font-size:12px}
+.input,.select,.textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:#182031}
+.textarea{min-height:120px;resize:vertical}
+.btn,.btn-ghost{padding:12px 16px;border-radius:12px;border:1px solid var(--line);cursor:pointer;font-weight:700}
+.btn{background:var(--accent);color:#fff}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-ghost{background:#fff;color:#182031}
+hr{border:none;border-top:1px solid var(--line);margin:12px 0}
+.grid{display:grid;gap:12px}
+.grid-2{grid-template-columns:1fr 1fr}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.hidden{display:none}
+.role-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.role-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;cursor:pointer;transition:transform .12s ease, box-shadow .12s ease}
+.role-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.08)}
+/* Camera */
+.camera-wrap{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#000}
+.camera{width:100%;max-height:820px;background:#000;display:block}
+.overlay{position:absolute;inset:0;pointer-events:none}
+.badge{display:flex;flex-wrap:wrap;gap:6px}
+.badge span{background:#fff;border:1px solid var(--line);padding:6px 10px;border-radius:999px;font-size:12px;color:#4a5568}
+.chart{border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;margin-right:6px}
+.table{width:100%;border-collapse:collapse}.table th,.table td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.thumb{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.hm{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.hm div{border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center}
+@media print{@page{size:A4 portrait;margin:14mm}}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brandline">Laboratoire Hibalogique Inc. — <strong>HAI Clinical Dashboard</strong></div>
+    <svg class="logo" viewBox="0 0 200 48" xmlns="http://www.w3.org/2000/svg" aria-label="H">
+      <rect width="200" height="48" rx="10" fill="#c00000"/>
+      <text x="24" y="32" font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#ffffff" font-weight="700">H</text>
+    </svg>
+    <div class="right small">
+      <div>🌐 <a href="https://www.labhibalogique.org" target="_blank">www.labhibalogique.org</a></div>
+      <div>✉️ <a href="mailto:info@labhibalogique.com">info@labhibalogique.com</a></div>
+      <button class="btn-ghost" onclick="adminShortcut()">Admin</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="panel-dashboard" class="section">
+      <h2>Dashboard</h2>
+      <div class="small">Choose a role to continue.</div>
+      <div class="role-cards">
+        <div class="role-card" onclick="openAdmin()">
+          <h3>🧪 Admin / Clinical Manager</h3>
+          <div class="small">Create studies, manage participants, review images & metrics, export reports.</div>
+        </div>
+        <div class="role-card" onclick="openParticipant()">
+          <h3>👩‍🔬 Participant</h3>
+          <div class="small">Enter your code to start a session at home.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-participant" class="section hidden">
+      <div class="card">
+        <h2>Participant Login</h2>
+        <div class="grid grid-3">
+          <input id="codeInput" class="input" placeholder="Participant code (e.g., hila0130)">
+          <select id="areaSelect" class="select">
+            <option value="face">Face</option>
+            <option value="hair">Hair</option>
+            <option value="forearm">Forearm</option>
+          </select>
+          <button class="btn" onclick="participantLogin()">Start</button>
+        </div>
+        <div id="pStatus" class="small" style="margin-top:8px"></div>
+      </div>
+
+      <div id="sessionArea" class="hidden">
+        <div class="card">
+          <h3>Camera — <span id="areaLabel">Face</span></h3>
+          <div class="camera-wrap">
+            <video id="video" class="camera" autoplay playsinline></video>
+            <canvas id="guide" class="overlay"></canvas>
+          </div>
+          <div class="section" style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" onclick="startCam()" id="btnStart">Start Camera</button>
+            <button class="btn-ghost" onclick="snapshot()" id="btnSnap" disabled>Capture</button>
+            <button class="btn-ghost" onclick="stopCam()">Stop</button>
+          </div>
+          <div class="small" id="qcText">Align inside the oval with dashed midline. Lighting should be even.</div>
+        </div>
+
+        <div class="card">
+          <h3>Results</h3>
+          <div class="small">Color scale: <span class="pill" style="background:#dff7ef">Good</span><span class="pill" style="background:#eef8da">Mild</span><span class="pill" style="background:#fff0bf">Moderate</span><span class="pill" style="background:#ffe2cf">High</span><span class="pill" style="background:#ffd4d4">Severe</span></div>
+          <div class="chart"><canvas id="chart" height="260"></canvas></div>
+          <div class="hm" id="heatmap"></div>
+          <div id="resultText" class="small"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn" onclick="saveVisit()">Save Timepoint</button>
+            <button class="btn-ghost" onclick="downloadCSV()">Download CSV</button>
+            <button class="btn-ghost" onclick="downloadImage()">Download Image</button>
+            <button class="btn-ghost" onclick="printReport()">PDF (EN/FR)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-admin" class="section hidden">
+      <div class="card">
+        <h2>Admin / Clinical Manager</h2>
+        <div class="small">Press <b>Ctrl + Alt + A</b> and enter <b>0000</b> or confirm below.</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" onclick="enterAdminCode()">Enter Admin Code</button>
+          <button class="btn-ghost" onclick="backToDashboard()">Back</button>
+        </div>
+      </div>
+
+      <div id="adminShell" class="hidden">
+        <div class="card">
+          <h3>Study Manager</h3>
+          <div class="grid grid-3">
+            <input id="studyTitle" class="input" placeholder="Study Title (required)">
+            <input id="studyPI" class="input" placeholder="Investigator">
+            <input id="studySponsor" class="input" placeholder="Sponsor">
+          </div>
+          <div class="grid grid-3" style="margin-top:8px">
+            <input id="protocolId" class="input" placeholder="Protocol ID">
+            <button class="btn" onclick="createStudy()">Create Study</button>
+            <button class="btn-ghost" onclick="exportDB()">Export DB (JSON)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Participants</h3>
+          <div class="grid grid-3">
+            <input id="pfname" class="input" placeholder="First name">
+            <input id="plname" class="input" placeholder="Last name">
+            <button class="btn" onclick="addParticipant()">Add Participant</button>
+          </div>
+          <p class="small">Code rule: first 2 letters of first name + <b>first</b> 2 letters of last name + 4-digit seq starting 0130.</p>
+          <table class="table"><thead><tr><th>Code</th><th>Name</th><th>Study</th><th>Visits</th></tr></thead><tbody id="partTable"></tbody></table>
+        </div>
+
+        <div class="card">
+          <h3>Results & Analytics</h3>
+          <div class="grid grid-3">
+            <select id="selStudy" class="select"></select>
+            <select id="selPart" class="select"></select>
+            <select id="selTime" class="select"></select>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-ghost" onclick="renderAdminCharts()">Refresh Charts</button>
+            <button class="btn-ghost" onclick="printStudyReport()">Study PDF (EN/FR)</button>
+          </div>
+          <div class="grid grid-2" style="margin-top:8px">
+            <div class="chart"><canvas id="adminChart" height="220"></canvas></div>
+            <div class="card">
+              <h4>Timepoints & Photos</h4>
+              <div id="thumbs" class="badge"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer style="text-align:center;padding:14px;color:#7a879e;border-top:1px solid var(--line)">© LH Inc. — Laboratoire Hibalogique Inc. | H™</footer>
+
+<script>
+const DBKEY='hai_v10_5_cro_db';
+const STATE={admin:false,studyId:null,partCode:null,stream:null,lastImage:null,lastScores:null,lastRegions:null,seq:130};
+
+const METRICS=['Wrinkles','Pores','Comedones','Redness','Dryness','Hydration','Brightness','Roughness','Smoothness','Hyperpigmentation'];
+const REGIONS=['Forehead','LeftCheek','Nose','RightCheek','Chin'];
+
+function readDB(){try{const d=JSON.parse(localStorage.getItem(DBKEY))||{studies:[],participants:[],visits:[],seq:130}; STATE.seq=d.seq||130; return d;}catch{return {studies:[],participants:[],visits:[],seq:130};}}
+function writeDB(db){db.seq=STATE.seq; localStorage.setItem(DBKEY,JSON.stringify(db));}
+function uid(){return Math.random().toString(36).slice(2,9);}
+function el(id){return document.getElementById(id);}
+function backToDashboard(){ show('panel-dashboard'); hide('panel-participant'); hide('panel-admin'); }
+function show(id){ el(id).classList.remove('hidden'); } function hide(id){ el(id).classList.add('hidden'); }
+function adminShortcut(){ openAdmin(); }
+
+function openAdmin(){ show('panel-admin'); hide('panel-dashboard'); }
+function openParticipant(){ show('panel-participant'); hide('panel-dashboard'); }
+
+document.addEventListener('keydown',(e)=>{ if(e.ctrlKey&&e.altKey&&e.key.toLowerCase()==='a'){ enterAdminCode(); } });
+function enterAdminCode(){ const code=prompt('Enter admin code'); if(code==='0000'){ STATE.admin=true; el('adminShell').classList.remove('hidden'); refreshAdmin(); } }
+
+function createStudy(){
+  const db=readDB(); const title=el('studyTitle').value.trim(); if(!title){ alert('Study Title required'); return; }
+  const st={id:uid(), title, pi:el('studyPI').value.trim(), sponsor:el('studySponsor').value.trim(), protocol:el('protocolId').value.trim()};
+  db.studies.push(st); writeDB(db); alert('Study created'); refreshAdmin();
+}
+
+function genCode(fn,ln){ const db=readDB(); const seq=STATE.seq; const code=(fn.slice(0,2)+ln.slice(0,2)).toLowerCase()+String(seq).padStart(4,'0'); STATE.seq=seq+1; writeDB(db); return code; }
+function addParticipant(){
+  const db=readDB(); if(!db.studies.length){ alert('Create a study first'); return; }
+  const fn=el('pfname').value.trim(); const ln=el('plname').value.trim(); if(!fn||!ln){ alert('Enter first & last'); return; }
+  const code=genCode(fn,ln);
+  db.participants.push({code,name:fn+' '+ln,fn,ln,studyId:db.studies[db.studies.length-1].id,consented:false});
+  writeDB(db); refreshAdmin();
+}
+
+function refreshAdmin(){
+  const db=readDB();
+  const tbody=el('partTable'); tbody.innerHTML='';
+  db.participants.forEach(p=>{
+    const visits=db.visits.filter(v=>v.code===p.code).length;
+    const st=db.studies.find(s=>s.id===p.studyId);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${p.code}</td><td>${p.name}</td><td>${st?st.title:'—'}</td><td>${visits}</td>`;
+    tbody.appendChild(tr);
+  });
+  const selStudy=el('selStudy'), selPart=el('selPart'), selTime=el('selTime');
+  selStudy.innerHTML=''; db.studies.forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=s.title; selStudy.appendChild(o); });
+  if(db.studies.length){ selStudy.value=db.studies[db.studies.length-1].id; }
+  selPart.innerHTML=''; db.participants.filter(p=>p.studyId===selStudy.value).forEach(p=>{ const o=document.createElement('option'); o.value=p.code; o.textContent=p.code+' — '+p.name; selPart.appendChild(o); });
+  selStudy.onchange=()=>{ selPart.innerHTML=''; db.participants.filter(p=>p.studyId===selStudy.value).forEach(p=>{ const o=document.createElement('option'); o.value=p.code; o.textContent=p.code+' — '+p.name; selPart.appendChild(o); fillTimes(); }); };
+  function fillTimes(){ selTime.innerHTML=''; const arr=db.visits.filter(v=>v.code===selPart.value); arr.forEach((v,i)=>{ const o=document.createElement('option'); o.value=v.id; o.textContent='T'+(i+1)+' — '+new Date(v.t).toLocaleString(); selTime.appendChild(o); }); }
+  selPart.onchange=fillTimes; fillTimes();
+  renderAdminCharts();
+}
+
+function renderAdminCharts(){
+  const db=readDB(); const selPart=el('selPart').value;
+  const arr=db.visits.filter(v=>v.code===selPart);
+  const c=el('adminChart'); const ctx=c.getContext('2d'); const W=c.width=c.clientWidth||540; const H=c.height;
+  ctx.clearRect(0,0,W,H); ctx.strokeStyle='#e5e7eb'; ctx.strokeRect(40,20,W-60,H-50);
+  const mKeys=METRICS; if(!arr.length) return;
+  const means=new Array(mKeys.length).fill(0);
+  arr.forEach(v=>{ mKeys.forEach((k,i)=>{ means[i]+=v.m[k]||0; }); });
+  for(let i=0;i<means.length;i++) means[i]/=arr.length;
+  const step=(W-60)/mKeys.length; const bw=step*0.6; const base=H-40;
+  mKeys.forEach((lab,i)=>{ const v=means[i]||0; const h=(H-60)*(v/100); const x=50+i*step; ctx.fillStyle=band(v); ctx.fillRect(x,base-h,bw,h); ctx.fillStyle='#6b7280'; ctx.fillText(lab, x, H-20); });
+  const wrap=el('thumbs'); wrap.innerHTML=''; arr.forEach(v=>{ if(v.img){ const im=document.createElement('img'); im.src=v.img; im.className='thumb'; wrap.appendChild(im); } });
+}
+
+function participantLogin(){
+  const db=readDB(); const code=el('codeInput').value.trim().toLowerCase();
+  if(!db.participants.find(p=>p.code===code)){ el('pStatus').textContent='Code not found'; return; }
+  STATE.partCode=code;
+  el('areaLabel').textContent = el('areaSelect').value.charAt(0).toUpperCase()+el('areaSelect').value.slice(1);
+  el('sessionArea').classList.remove('hidden');
+  el('pStatus').textContent='Welcome. Start the camera when ready.';
+}
+
+async function startCam(){ try{ STATE.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}, audio:false}); const v=el('video'); v.srcObject=STATE.stream; v.onloadedmetadata=()=>{ drawGuide(); el('btnSnap').disabled=false; }; }catch(e){ alert('Camera error: '+e.message); } }
+function stopCam(){ try{ STATE.stream && STATE.stream.getTracks().forEach(t=>t.stop()); }catch{} el('video').srcObject=null; }
+function drawGuide(){ const v=el('video'); const g=el('guide'); const W=g.width=v.clientWidth||v.videoWidth||900; const H=g.height=v.clientHeight||v.videoHeight||700; const ctx=g.getContext('2d'); ctx.clearRect(0,0,W,H); ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.setLineDash([10,6]); const cx=W/2; ctx.beginPath(); ctx.moveTo(cx,H*0.06); ctx.lineTo(cx,H*0.94); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.ellipse(W/2,H*0.52,W*0.30,H*0.46,0,0,Math.PI*2); ctx.lineWidth=2; ctx.stroke(); }
+window.addEventListener('resize', ()=>{ if(el('video').srcObject) drawGuide(); });
+
+function snapshot(){
+  const v=el('video'); if(!v.videoWidth){ alert('Start camera first'); return; }
+  const w=v.videoWidth,h=v.videoHeight; const c=document.createElement('canvas'); c.width=w; c.height=h; const ctx=c.getContext('2d'); ctx.drawImage(v,0,0);
+  ctx.fillStyle='rgba(192,0,0,.85)'; ctx.fillRect(w-80,h-40,70,30); ctx.fillStyle='#fff'; ctx.font='bold 18px Arial'; ctx.fillText('H', w-55, h-20);
+  const dataURL=c.toDataURL('image/jpeg',.95);
+  STATE.lastImage = dataURL;
+  const qc = assessQC(c);
+  const out = analyzeImage(c);
+  STATE.lastScores=out.scores; STATE.lastRegions=out.regions;
+  renderScores(out.scores, out.regions, qc);
+}
+
+function assessQC(c){
+  const ctx=c.getContext('2d'), {width:W,height:H}=c, d=ctx.getImageData(0,0,W,H).data;
+  let sum=0,sum2=0,edges=0; const step=4*4;
+  for(let i=0;i<d.length;i+=step){
+    const r=d[i],g=d[i+1],b=d[i+2]; const l=0.299*r+0.587*g+0.114*b;
+    sum+=l; sum2+=l*l;
+    if(i+step<d.length){ const l2=0.299*d[i+step]+0.587*d[i+1+step]+0.114*d[i+2+step]; const gdiff=Math.abs(l-l2); if(gdiff>30) edges++; }
+  }
+  const n=d.length/step, mean=sum/n, std=Math.sqrt(Math.max(0,sum2/n-mean*mean));
+  const blurScore = 100 - clamp(scale(edges/n*1800, 5, 80));
+  const exposure = clamp(scale(mean, 20, 220));
+  const evenness = 100 - clamp(scale(std, 5, 45));
+  const qcText = `QC — Blur: ${Math.round(blurScore)} / Exposure: ${Math.round(exposure)} / Lighting Evenness: ${Math.round(evenness)}`;
+  el('qcText').textContent = qcText + (blurScore>70?' (Retake recommended: blur)':'') + ((exposure>90 || exposure<10)?' (Retake recommended: exposure)':'') + (evenness<30?' (Uneven lighting)':'');
+  return {blur:blurScore, exposure, evenness};
+}
+
+function regionMask(x,y,W,H){
+  const cx=W/2, cy=H*0.52, rx=W*0.30, ry=H*0.46;
+  const nx=(x-cx)/rx, ny=(y-cy)/ry; if(nx*nx+ny*ny>1) return null;
+  if(ny<-0.35) return 'Forehead';
+  if(ny>0.35) return 'Chin';
+  if(Math.abs(nx)<0.18 && Math.abs(ny)<0.25) return 'Nose';
+  if(nx<-0.18) return 'LeftCheek';
+  if(nx>0.18) return 'RightCheek';
+  return 'LeftCheek';
+}
+
+function analyzeImage(c){
+  const ctx=c.getContext('2d'); const {width:W,height:H}=c; const d=ctx.getImageData(0,0,W,H).data;
+  const acc={}; ['Forehead','LeftCheek','Nose','RightCheek','Chin'].forEach(r=>acc[r]={sumL:0,sumL2:0,sumR:0,sumG:0,sumB:0,edges:0,dark:0,red:0,hi:0,n:0});
+  const step=4*6;
+  for(let y=0;y<H;y+=6){
+    for(let x=0;x<W;x+=6){
+      const i=(y*W + x)*4; const r=d[i],g=d[i+1],b=d[i+2];
+      const l=0.299*r+0.587*g+0.114*b; const region=regionMask(x,y,W,H); if(!region) continue;
+      const a=acc[region]; a.sumL+=l; a.sumL2+=l*l; a.sumR+=r; a.sumG+=g; a.sumB+=b; a.n++;
+      if(l>240) a.hi++; if(l<35) a.dark++; if((r-g)>20 && r>b*0.9) a.red++;
+      if(x+6<W){ const i2=(y*W + (x+6))*4; const l2=0.299*d[i2]+0.587*d[i2+1]+0.114*d[i2+2]; if(Math.abs(l-l2)>24) a.edges++; }
+    }
+  }
+  const regionScores={};
+  for(const r of REGIONS){
+    const a=acc[r]; if(a.n===0){ regionScores[r]={}; continue; }
+    const meanL=a.sumL/a.n, stdL=Math.sqrt(Math.max(0,a.sumL2/a.n-meanL*meanL));
+    const Brightness = clamp(scale(meanL, 20, 220));
+    const Hydration = clamp(scale(a.hi/a.n*500, 0, 60));
+    const Redness = clamp(scale((a.sumR/a.n - a.sumG/a.n), -10, 60));
+    const Roughness = clamp(scale(stdL, 5, 45));
+    const Smoothness = clamp(100 - Roughness);
+    const Wrinkles = clamp(scale(a.edges/a.n*1800, 5, 60));
+    const Pores = clamp(scale(a.dark/a.n*2200, 2, 50));
+    const Comedones = clamp(scale(a.dark/a.n*1800 - 8, 0, 45));
+    const Dryness = clamp(100 - Hydration);
+    const Hyperpigmentation = clamp(scale((Math.abs(a.sumR-a.sumG)/a.n + Math.abs(a.sumG-a.sumB)/a.n), 0, 90));
+    regionScores[r]={Wrinkles,Pores,Comedones,Redness,Dryness,Hydration,Brightness,Roughness,Smoothness,Hyperpigmentation};
+  }
+  const scores={}; METRICS.forEach(k=>{
+    let s=0,c=0; for(const r of REGIONS){ if(regionScores[r][k]!==undefined){ s+=regionScores[r][k]; c++; } }
+    scores[k]=c? s/c : 0;
+  });
+  return {scores, regions:regionScores};
+}
+
+function clamp(v){ return Math.max(0, Math.min(100, v)); }
+function scale(v, lo, hi){ return ( (v - lo) * 100 / (hi - lo) ); }
+function band(v){ if(v<20) return '#dff7ef'; if(v<40) return '#eef8da'; if(v<60) return '#fff0bf'; if(v<80) return '#ffe2cf'; return '#ffd4d4'; }
+
+function renderScores(scores, regions, qc){
+  const canvas=el('chart'); const ctx=canvas.getContext('2d'); const W=canvas.width=canvas.clientWidth||900; const H=canvas.height;
+  ctx.clearRect(0,0,W,H); ctx.strokeStyle='#e5e7eb'; ctx.strokeRect(40,20,W-60,H-50);
+  const keys=Object.keys(scores), vals=keys.map(k=>scores[k]); const step=(W-60)/keys.length; const bw=step*0.6; const base=H-40;
+  keys.forEach((lab,i)=>{ const v=vals[i]||0; const h=(H-60)*(v/100); const x=50+i*step; ctx.fillStyle=band(v); ctx.fillRect(x,base-h,bw,h); ctx.fillStyle='#6b7280'; ctx.fillText(lab, x, H-20); });
+  const hm=el('heatmap'); hm.innerHTML='';
+  REGIONS.forEach(r=>{
+    const v=regions[r]||{}; const pores=v.Pores||0, red=v.Redness||0, hyd=v.Hydration||0, wr=v.Wrinkles||0;
+    const div=document.createElement('div'); div.style.background=band((pores+red+wr+(100-hyd))/4); div.innerHTML=`<b>${r}</b><br><span class="small">Wrk ${wr|0} • P ${pores|0} • R ${red|0} • H ${hyd|0}</span>`;
+    hm.appendChild(div);
+  });
+  const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+  el('resultText').innerHTML = `EN: Average <b>${avg.toFixed(0)}/100</b>. QC — Blur ${Math.round(qc.blur)}, Exposure ${Math.round(qc.exposure)}, Lighting ${Math.round(qc.evenness)}. <br>
+  FR : Moyenne <b>${avg.toFixed(0)}/100</b>. CQ — Flou ${Math.round(qc.blur)}, Exposition ${Math.round(qc.exposure)}, Éclairage ${Math.round(qc.evenness)}.`;
+}
+
+function saveVisit(){
+  if(!STATE.partCode){ alert('Login first'); return; }
+  if(!STATE.lastScores||!STATE.lastImage){ alert('Capture and analyze first'); return; }
+  const db=readDB();
+  const id=uid();
+  db.visits.push({id,code:STATE.partCode,t:Date.now(),m:STATE.lastScores,img:STATE.lastImage,area:el('areaSelect').value,regions:STATE.lastRegions});
+  writeDB(db);
+  alert('Timepoint saved.');
+  refreshAdmin();
+}
+function downloadCSV(){
+  if(!STATE.lastScores){ alert('Analyze first'); return; }
+  const rows=[['Metric','Value']]; Object.entries(STATE.lastScores).forEach(([k,v])=>rows.push([k,Math.round(v)]));
+  const csv=rows.map(r=>r.join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='skin_analysis.csv'; a.click();
+}
+function downloadImage(){
+  if(!STATE.lastImage){ alert('Capture first'); return; }
+  const a=document.createElement('a'); a.href=STATE.lastImage; a.download='timepoint.jpg'; a.click();
+}
+function printReport(){
+  if(!STATE.lastScores||!STATE.lastImage){ alert('Need image and analysis'); return; }
+  const db=readDB(); const p = db.participants.find(x=>x.code===STATE.partCode)||{name:'Participant'};
+  const st = db.studies.find(s=>s.id===p.studyId)||{title:'Study'};
+  const reg = STATE.lastRegions||{};
+  const html = `<!doctype html><meta charset="utf-8"><title>Report</title>
+  <style>@media print{@page{size:A4 portrait;margin:14mm}}body{font-family:Arial,Helvetica,sans-serif;padding:12px;color:#111}
+  .row{display:flex;gap:12px}.col{flex:1}.box{border:1px solid #ccc;padding:8px;border-radius:8px}
+  .hdr{display:flex;align-items:center;gap:10px;border-bottom:1px solid #ddd;padding-bottom:6px;margin-bottom:8px}
+  .H{width:40px;height:24px;background:#c00000;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border-radius:6px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.small{font-size:12px;color:#555}
+  </style>
+  <div class="hdr"><div class="H">H</div><div><b>Laboratoire Hibalogique Inc. — H™</b><br>www.labhibalogique.org • info@labhibalogique.com</div></div>
+  <div class="grid">
+    <div class="box"><b>Study / Étude:</b> ${st.title}<br><b>Participant:</b> ${p.name} (${STATE.partCode})<br><b>Date:</b> ${new Date().toLocaleString()}</div>
+    <div class="box"><img src="${STATE.lastImage}" style="max-width:100%;border:1px solid #ccc;border-radius:6px"></div>
+  </div>
+  <div class="box" style="margin-top:8px"><b>EN:</b> Dermatological metrics (0–100). Lower is better for Wrinkles/Pores/Comedones/Redness/Dryness/Roughness/Hyperpigmentation; higher is better for Hydration/Brightness/Smoothness.<br>
+  <b>FR :</b> Indicateurs dermatologiques (0–100). Plus faible est mieux pour Rides/Pores/Comédons/Rougeur/Sécheresse/Rugosité/Hyperpigmentation ; plus élevé est mieux pour Hydratation/Luminosité/Douceur.</div>
+  <table border="1" cellspacing="0" cellpadding="6" style="width:100%;margin-top:8px;border-collapse:collapse">
+    <tr><th>Metric</th><th>Value</th><th>Métrique</th><th>Valeur</th></tr>
+    ${Object.entries(STATE.lastScores).map(([k,v])=>`<tr><td>${k}</td><td>${Math.round(v)}</td><td>${frLabel(k)}</td><td>${Math.round(v)}</td></tr>`).join('')}
+  </table>
+  <div class="box" style="margin-top:8px"><b>Region heatmap / Carte thermique par région</b><div class="small">Forehead, Cheeks, Nose, Chin</div>
+  ${['Forehead','LeftCheek','Nose','RightCheek','Chin'].map(r=>`<div class="small"><b>${r}:</b> Wrk ${Math.round(reg[r]?.Wrinkles||0)}, P ${Math.round(reg[r]?.Pores||0)}, R ${Math.round(reg[r]?.Redness||0)}, H ${Math.round(reg[r]?.Hydration||0)}</div>`).join('')}
+  </div>
+  `;
+  const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.focus(); w.print();
+}
+function frLabel(k){
+  const map={Wrinkles:'Rides',Pores:'Pores',Comedones:'Comédons',Redness:'Rougeur',Dryness:'Sécheresse',Hydration:'Hydratation',Brightness:'Luminosité',Roughness:'Rugosité',Smoothness:'Douceur',Hyperpigmentation:'Hyperpigmentation'};
+  return map[k]||k;
+}
+
+function printStudyReport(){
+  const db=readDB(); if(!db.studies.length){ alert('No study'); return; }
+  const st=db.studies[db.studies.length-1];
+  const parts=db.participants.filter(p=>p.studyId===st.id);
+  let rows='';
+  parts.forEach(p=>{
+    const vs=db.visits.filter(v=>v.code===p.code);
+    const last = vs[vs.length-1];
+    rows += `<tr><td>${p.code}</td><td>${p.name}</td><td>${vs.length}</td><td>${last? new Date(last.t).toLocaleDateString():''}</td></tr>`;
+  });
+  const html = `<!doctype html><meta charset="utf-8"><title>Study Report</title>
+  <style>@media print{@page{size:A4 portrait;margin:14mm}}body{font-family:Arial,Helvetica,sans-serif;padding:12px}</style>
+  <h2>Study Report / Rapport d'étude</h2>
+  <div><b>Study:</b> ${st.title} &nbsp; <b>PI:</b> ${st.pi||''} &nbsp; <b>Sponsor:</b> ${st.sponsor||''} &nbsp; <b>Protocol:</b> ${st.protocol||''}</div>
+  <div>www.labhibalogique.org • info@labhibalogique.com</div>
+  <table border="1" cellspacing="0" cellpadding="6" style="width:100%;margin-top:8px;border-collapse:collapse">
+    <tr><th>Code</th><th>Name</th><th>Visits</th><th>Last Visit</th></tr>
+    ${rows}
+  </table>`;
+  const w=window.open('','_blank'); w.document.write(html); w.document.close(); w.focus(); w.print();
+}
+
+function exportDB(){ const blob=new Blob([JSON.stringify(readDB(),null,2)],{type:'application/json;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='hai_db.json'; a.click(); }
+
+document.addEventListener('DOMContentLoaded', ()=>{ backToDashboard(); });
+</script>
+</body>
+</html>
